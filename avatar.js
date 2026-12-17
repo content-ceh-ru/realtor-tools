@@ -113,12 +113,27 @@ async function animate(rig,ac,buffer,clip){
     stream.getTracks().forEach(t=>t.stop());source.disconnect()
   }
 }
-async function render(){
+function requestDemo(){
   if(working)return
   if(stillURL&&!rights.checked){state.textContent='Подтвердите, что это ваш портрет и вы хотите создать демо.';rights.focus();return}
   if(!window.MediaRecorder||!window.AudioContext||!feed.captureStream){
     state.textContent='Встроенный браузер не поддерживает запись. Откройте страницу в Chrome, Edge или Safari.';return
   }
+  player.pause()
+  popup(`
+    <h2 id="popTitle">Перед просмотром</h2>
+    <p>Для бесплатного демо мы выбрали <strong>самые дешёвые инструменты</strong>. Здесь готовая озвучка, а движения губ могут не совпадать с речью.</p>
+    <p class="note"><strong>В «Контент-цехе» мы дорабатываем каждый ролик вручную.</strong> Настраиваем голос и мимику, чтобы аватар был похож на вас один в один и говорил как живой человек.</p>
+    <p><a href="https://content-ceh.ru/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=tools_avatar&amp;utm_content=before_demo" target="_blank" rel="noopener">Как работает Контент-цех&nbsp;↗</a></p>
+    <div class="row"><button type="button" class="primary full" id="startDemo">Запустить демо</button></div>
+  `)
+  id('startDemo').onclick=()=>{
+    dialog.close()
+    render()
+  }
+}
+async function render(){
+  if(working)return
   invalidate()
   const sample=!stillURL
   const controls=[track,renderButton,photo,rights,id('forget')]
@@ -165,7 +180,7 @@ async function render(){
     working=false;controls.forEach(c=>c.disabled=false)
   }
 }
-renderButton.onclick=render
+renderButton.onclick=requestDemo
 id('save').onclick=()=>countAction('save')
 id('share').onclick=async()=>{
   try{await navigator.share({files:[fileOut]});countAction('share')}
