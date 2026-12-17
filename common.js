@@ -4,13 +4,15 @@ const view = document.body.dataset.page
 const code = {index:'h',avatar:'a',calculator:'c',reels:'r'}[view]
 const fmt = n => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n)
 const trial = location.hash === '#log-test'
+const officialTools = location.origin === 'https://content-ceh-ru.github.io' && location.pathname.startsWith('/realtor-tools/')
 function countAction(name) {
-  if (location.origin !== 'https://content-ceh-ru.github.io' || !location.pathname.startsWith('/realtor-tools/')) return
-  if (!['view','ready','save','share','copy','open','brief','bot','fail','source'].includes(name)) return
+  if (!officialTools) return
+  const avatarEvent = code==='a' && /^f_(?:(?:start|show1|ok1|show2|ok2|done|seen|err)_(?:demo|photo)|(?:site|next)_(?:popup|header|footer))_(?:[0-9]|[1-8][0-9]|90|x)$/.test(name)
+  if (!avatarEvent && !['view','ready','save','share','copy','open','brief','bot','fail','source'].includes(name)) return
   try {
-    fetch('https://sales.content-ceh.ru/realtor-tools/event?event='+(trial?'test_':'')+code+'_'+name,{
+    return fetch('https://sales.content-ceh.ru/realtor-tools/event?event='+(trial?'test_':'')+code+'_'+name,{
       method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive:true
-    }).catch(()=>{})
+    }).then(response=>response.ok,()=>false)
   } catch {}
 }
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -25,7 +27,8 @@ function popup(markup){
   dialog.setAttribute('aria-labelledby','popTitle')
   dialog.showModal()
 }
-id('privacy').onclick=()=>popup('<h2 id="popTitle">О данных</h2><p>Расчёты, фотография и готовое видео остаются у вас. Избранные сюжеты сохраняются в этом браузере. Нажмите на значок закладки ещё раз, чтобы убрать сюжет из избранного.</p><p>Для подсчёта использования сервисы передают в журнал «Контент-цеха» время события и код действия без ответов, контактов и файлов. Страницы размещены на GitHub Pages.</p><p>Обращение в Telegram добровольное. При переходе к боту в ссылку попадут код сервиса и четыре выбранные категории. Если вы начнёте диалог, «Контент-цех» получит ваш профиль Telegram и ответы для обработки обращения. Телефон можно пропустить.</p>')
+const avatarPrivacy = code==='a' ? '<p>Для подсчёта повторов браузер запоминает день последнего действия. В код события входят его тип, режим примерки или место ссылки и число дней с прошлого такого действия (до 90). Постоянный идентификатор посетителя не передаётся.</p>' : ''
+id('privacy').onclick=()=>popup('<h2 id="popTitle">О данных</h2><p>Расчёты, фотография и готовое видео остаются у вас. Избранные сюжеты сохраняются в этом браузере. Нажмите на значок закладки ещё раз, чтобы убрать сюжет из избранного.</p><p>Для подсчёта использования сервисы передают в журнал «Контент-цеха» время события и код действия без ответов, контактов и файлов. Страницы размещены на GitHub Pages.</p>'+avatarPrivacy+'<p>Обращение в Telegram добровольное. При переходе к боту в ссылку попадут код сервиса и четыре выбранные категории. Если вы начнёте диалог, «Контент-цех» получит ваш профиль Telegram и ответы для обработки обращения. Телефон можно пропустить.</p>')
 async function copyText(value,button){
   const old=button.textContent
   try{ await navigator.clipboard.writeText(value); button.textContent='Скопировано';countAction('copy');setTimeout(()=>button.textContent=old,2200) }

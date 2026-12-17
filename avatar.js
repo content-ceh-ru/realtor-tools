@@ -2,10 +2,73 @@
 const feed=id('scene'), player=id('movie'), photo=id('portrait'), track=id('track'), rights=id('rights')
 const state=id('state'), renderButton=id('render')
 let stillURL='', videoURL='', fileOut, working=false
+let run=null
+const measureAvatar=typeof officialTools!=='undefined'&&officialTools
+// Keep the last Moscow day per action on this device, never a visitor ID.
+// A gap greater than the day offset in a report marks the first occurrence in that period.
+function logAvatar(action,detail=run?.mode){
+  if(!measureAvatar||!detail)return
+  const key=(trial?'ceh-test:':'ceh:')+'avatar:day:'+action
+  const today=Math.floor((Date.now()+3*3600000)/86400000)
+  let gap='x',prev
+  try{
+    prev=localStorage.getItem(key)
+    const last=Number(prev)
+    localStorage.setItem(key,String(today))
+    gap=Number.isInteger(last)&&last>0&&last<=today?Math.min(90,today-last):90
+  }catch{}
+  countAction('f_'+action+'_'+detail+'_'+gap)?.then(ok=>{
+    if(ok||gap==='x'||gap===0)return
+    try{
+      if(localStorage.getItem(key)!==String(today))return
+      if(prev===null)localStorage.removeItem(key)
+      else localStorage.setItem(key,prev)
+    }catch{}
+  })
+}
+function logVisible(){
+  if(!measureAvatar||!run||document.hidden)return
+  if(dialog.open){
+    if(run.step&&id('demoOK')&&run.shown!==run.step){
+      run.shown=run.step
+      logAvatar('show'+run.step)
+    }
+    return
+  }
+  if(!run.done||run.seen||player.hidden||player.readyState<2||player.error)return
+  const box=player.getBoundingClientRect()
+  if(!box.width||!box.height||Math.min(innerWidth,box.right)-Math.max(0,box.left)<box.width*.25||
+    Math.min(innerHeight,box.bottom)-Math.max(0,box.top)<box.height*.25)return
+  run.seen=true
+  logAvatar('seen')
+}
+function logSiteClick(e){
+  if(e.defaultPrevented||(e.type==='auxclick'&&e.button!==1))return
+  const link=e.target.closest('a[href]')
+  if(!link||link.origin!=='https://content-ceh.ru')return
+  const place=link.closest('dialog')?'popup':link.closest('header')?'header':'footer'
+  if(trial)e.preventDefault()
+  logAvatar('site',place)
+  if(run&&!run.followed){
+    run.followed=true
+    logAvatar('next',place)
+  }
+}
+if(measureAvatar){
+  document.addEventListener('click',logSiteClick)
+  document.addEventListener('auxclick',logSiteClick)
+  document.addEventListener('visibilitychange',logVisible)
+  dialog.addEventListener('close',logVisible)
+  player.addEventListener('loadeddata',logVisible)
+  player.addEventListener('playing',logVisible)
+  if(window.IntersectionObserver)new IntersectionObserver(logVisible,{threshold:[0,.25,.5]}).observe(player)
+  else window.addEventListener('scroll',logVisible,{passive:true})
+}
 const show=key=>{ for (const k of ['empty','scene','movie','still'])id(k).hidden=k!==key }
 const choose=()=>window.CEH_VOICES[track.selectedIndex]
 for (const clip of window.CEH_VOICES) track.add(new Option(clip.title+' · '+clip.voice,clip.id))
 function invalidate(){
+  run=null
   player.pause();player.removeAttribute('src');player.load()
   if(videoURL)URL.revokeObjectURL(videoURL)
   videoURL=''; fileOut=null; id('saveRow').hidden=true;id('save').removeAttribute('href')
@@ -94,7 +157,14 @@ function openDemoStep(index){
     <div class="track target" aria-hidden="true"><span id="demoBar" style="width:0"></span></div>
     <button type="button" class="primary full" id="demoOK" autofocus>ОК</button>
   `)
-  id('demoOK').onclick=closeDemoStep
+  run.step=index+1
+  logVisible()
+  id('demoOK').onclick=()=>{
+    if(!dialog.open||run?.step!==index+1)return
+    logVisible()
+    logAvatar('ok'+run.step)
+    closeDemoStep()
+  }
 }
 function demoProgress(text,fraction){
   if(state.textContent!==text)state.textContent=text
@@ -164,6 +234,8 @@ async function render(){
   const started=performance.now()
   invalidate()
   const sample=!stillURL
+  run={mode:sample?'demo':'photo'}
+  logAvatar('start')
   const controls=[track,renderButton,photo,rights,id('forget')]
   working=true;controls.forEach(c=>c.disabled=true)
   let ac, puppet
@@ -198,6 +270,9 @@ async function render(){
     id('saveRow').hidden=false
     id('share').hidden=!(navigator.canShare&&navigator.canShare({files:[fileOut]}))
     show('movie')
+    run.done=true
+    logAvatar('done')
+    logVisible()
     if(!dialog.open&&matchMedia('(max-width:790px)').matches)player.scrollIntoView({block:'center'})
     if(!sample)countAction('ready')
     else countAction('open')
@@ -206,6 +281,7 @@ async function render(){
     player.muted=false
     if(!document.hidden&&!dialog.open)player.play().catch(()=>{})
   }catch(err){
+    logAvatar('err')
     countAction('fail')
     state.textContent=/[а-яё]/i.test(err.message)?err.message:'Не получилось собрать видео. Проверьте сеть, разрешение фото и поддержку WebGL в браузере.'
     show(stillURL?'still':'empty')
