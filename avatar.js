@@ -11,7 +11,7 @@ function invalidate(){
   videoURL=''; fileOut=null; id('saveRow').hidden=true;id('save').removeAttribute('href')
   show(stillURL?'still':'empty')
   id('script').textContent=choose().lines.map(line=>line[2]).join(' ')
-  state.textContent='При первом запуске браузер загрузит модель, около 14 МБ.'
+  state.textContent='До показа ролика около '+Math.ceil(choose().duration*2)+' с. При первом запуске понадобится время на загрузку модели (14 МБ).'
   renderButton.textContent=stillURL?'Создать видео':'Посмотреть на виртуальном ведущем'
   rights.closest('label').hidden=!stillURL
   id('filename').textContent=stillURL?'Выбрать другое фото':'Выбрать свой портрет'
@@ -72,6 +72,49 @@ function levels(buffer){
     return [v*Math.max(.25,1-2.5*edges/n),v*(.5+.5*Math.cos(sec*14))]
   }
 }
+const demoSteps=[
+  `<h2 id="popTitle">Как устроено демо</h2>
+   <p>Для демо мы взяли <strong>самые дешёвые инструменты</strong>. Здесь готовая озвучка, и губы могут двигаться не в такт речи.</p>
+   <p class="note"><strong>В «Контент-цехе» мы вручную настраиваем голос и мимику</strong>, чтобы аватар выглядел и говорил один в один как вы.</p>`,
+  `<h2 id="popTitle">Кейс «Контент-цеха»</h2>
+   <p>По данным московского агентства недвижимости, за время проекта команда выпустила <strong>30 видео</strong> и продала <strong>19 объектов</strong>. Сколько сделок принесли ролики, неизвестно.</p>
+   <p class="note"><strong>Пример финала ролика для риелтора</strong><br>«Напишите „ПАРК“, и я подберу три квартиры у парка под ваш бюджет».</p>
+   <p><a href="https://content-ceh.ru/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=tools_avatar&amp;utm_content=before_demo" target="_blank" rel="noopener">Как работает Контент-цех&nbsp;↗</a></p>`
+]
+function closeDemoStep(){
+  if(dialog.open&&id('demoOK'))dialog.close()
+}
+function openDemoStep(index){
+  closeDemoStep()
+  if(dialog.open)return // Don't replace a consultation form the visitor is filling in.
+  popup(`
+    <div class="tag"><i></i>Сообщение ${index+1} из ${demoSteps.length}</div>
+    ${demoSteps[index]}
+    <p class="hint" id="demoStatus"></p>
+    <div class="track target" aria-hidden="true"><span id="demoBar" style="width:0"></span></div>
+    <button type="button" class="primary full" id="demoOK" autofocus>ОК</button>
+  `)
+  id('demoOK').onclick=closeDemoStep
+}
+function demoProgress(text,fraction){
+  if(state.textContent!==text)state.textContent=text
+  if(!dialog.open||!id('demoOK'))return
+  const status=id('demoStatus')
+  if(status.textContent!==text)status.textContent=text
+  id('demoBar').style.width=Math.round(100*fraction)+'%'
+}
+// The second message gets the same amount of time as the actual render.
+// Work from a deadline so dismissing a message or throttling timers doesn't reset it.
+async function waitForPreview(started,recorded){
+  const duration=recorded-started
+  const deadline=recorded+duration
+  openDemoStep(1)
+  for(let left=deadline-performance.now();left>0;left=deadline-performance.now()){
+    demoProgress('До показа видео · '+Math.ceil(left/1000)+' с',1-left/duration)
+    await new Promise(resolve=>setTimeout(resolve,Math.min(150,left)))
+  }
+  closeDemoStep()
+}
 async function animate(rig,ac,buffer,clip){
   const ctx=feed.getContext('2d',{alpha:false})
   const dest=ac.createMediaStreamDestination(), source=ac.createBufferSource()
@@ -96,12 +139,11 @@ async function animate(rig,ac,buffer,clip){
     jaw=.39*jaw+.61*level
     rig.frame(ctx,t,jaw,round)
     captions(ctx,clip,t)
-    state.textContent='Собираем ролик · '+Math.min(100,Math.round(t/clip.duration*100))+'%. Оставьте страницу открытой.'
+    const fraction=Math.min(1,t/clip.duration)
+    demoProgress('Запись ролика · '+Math.round(fraction*100)+'%. Оставьте вкладку открытой.',fraction)
     if(t<clip.duration+.05)frameID=requestAnimationFrame(frame)
   }
   try{
-    show('scene')
-    if(matchMedia('(max-width:790px)').matches)feed.scrollIntoView({block:'center'})
     frame();rec.start();source.start(start)
     source.onended=()=>{if(rec.state==='recording')rec.stop()}
     const file=await finish
@@ -113,27 +155,13 @@ async function animate(rig,ac,buffer,clip){
     stream.getTracks().forEach(t=>t.stop());source.disconnect()
   }
 }
-function requestDemo(){
+async function render(){
   if(working)return
   if(stillURL&&!rights.checked){state.textContent='Подтвердите, что это ваш портрет и вы хотите создать демо.';rights.focus();return}
   if(!window.MediaRecorder||!window.AudioContext||!feed.captureStream){
     state.textContent='Встроенный браузер не поддерживает запись. Откройте страницу в Chrome, Edge или Safari.';return
   }
-  player.pause()
-  popup(`
-    <h2 id="popTitle">Перед просмотром</h2>
-    <p>Для бесплатного демо мы выбрали <strong>самые дешёвые инструменты</strong>. Здесь готовая озвучка, а движения губ могут не совпадать с речью.</p>
-    <p class="note"><strong>В «Контент-цехе» мы дорабатываем каждый ролик вручную.</strong> Настраиваем голос и мимику, чтобы аватар был похож на вас один в один и говорил как живой человек.</p>
-    <p><a href="https://content-ceh.ru/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=tools_avatar&amp;utm_content=before_demo" target="_blank" rel="noopener">Как работает Контент-цех&nbsp;↗</a></p>
-    <div class="row"><button type="button" class="primary full" id="startDemo">Запустить демо</button></div>
-  `)
-  id('startDemo').onclick=()=>{
-    dialog.close()
-    render()
-  }
-}
-async function render(){
-  if(working)return
+  const started=performance.now()
   invalidate()
   const sample=!stillURL
   const controls=[track,renderButton,photo,rights,id('forget')]
@@ -142,10 +170,12 @@ async function render(){
   try{
     const clip=choose()
     ac=new AudioContext()
+    if(matchMedia('(max-width:790px)').matches)state.scrollIntoView({block:'center'})
+    openDemoStep(0)
+    demoProgress('Загружаем модель лица и демонстрационный голос…',0)
     await ac.resume()
     const image=new Image()
     image.src=stillURL||'presenter.png'
-    state.textContent='Загружаем модель лица и демонстрационный голос…'
     const [engine,buf]=await Promise.all([import('./face.mjs'),fetch(clip.id+'.wav').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)),image.decode(),document.fonts.ready])
     const ratio=Math.min(1,1350/Math.max(image.width,image.height))
     const src=document.createElement('canvas')
@@ -155,6 +185,10 @@ async function render(){
     puppet=engine.rig(src,points)
     await ac.resume()
     const blob=await animate(puppet,ac,buf,clip)
+    const recorded=performance.now()
+    puppet.dispose();puppet=null
+    ac.close().catch(()=>{});ac=null
+    await waitForPreview(started,recorded)
     const filename='ceh-'+clip.id+(blob.type.includes('mp4')?'.mp4':'.webm')
     fileOut=new File([blob],filename,{type:blob.type})
     videoURL=URL.createObjectURL(blob)
@@ -164,23 +198,25 @@ async function render(){
     id('saveRow').hidden=false
     id('share').hidden=!(navigator.canShare&&navigator.canShare({files:[fileOut]}))
     show('movie')
+    if(!dialog.open&&matchMedia('(max-width:790px)').matches)player.scrollIntoView({block:'center'})
     if(!sample)countAction('ready')
     else countAction('open')
     state.textContent='Видео готово. Включите звук в плеере и посмотрите результат. В демо движение губ приблизительное.'
     renderButton.textContent='Собрать ещё раз'
     player.muted=false
-    player.play().catch(()=>{})
+    if(!document.hidden&&!dialog.open)player.play().catch(()=>{})
   }catch(err){
     countAction('fail')
     state.textContent=/[а-яё]/i.test(err.message)?err.message:'Не получилось собрать видео. Проверьте сеть, разрешение фото и поддержку WebGL в браузере.'
     show(stillURL?'still':'empty')
   }finally{
+    closeDemoStep()
     puppet?.dispose()
     ac?.close().catch(()=>{})
     working=false;controls.forEach(c=>c.disabled=false)
   }
 }
-renderButton.onclick=requestDemo
+renderButton.onclick=render
 id('save').onclick=()=>countAction('save')
 id('share').onclick=async()=>{
   try{await navigator.share({files:[fileOut]});countAction('share')}
