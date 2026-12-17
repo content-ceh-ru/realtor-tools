@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Примерка ИИ-аватара по фото для риелтора — Контент-цех</title><meta name="description" content="Создайте тестовое вертикальное видео по портрету с демонстрационным голосом и субтитрами. Фото обрабатывается на вашем устройстве.">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4f5f0">
+<link rel="canonical" href="https://content-ceh-ru.github.io/realtor-tools/avatar.html"><meta property="og:title" content="Примерка ИИ-аватара по фото для риелтора — Контент-цех"><meta property="og:description" content="Создайте тестовое вертикальное видео по портрету с демонстрационным голосом и субтитрами. Фото обрабатывается на вашем устройстве."><meta property="og:url" content="https://content-ceh-ru.github.io/realtor-tools/avatar.html">
+<link rel="icon" href="mark.svg"><link href="fonts.css" rel="stylesheet"><link href="style.css" rel="stylesheet"><script defer src="common.js"></script><script defer src="voices.js"></script><script defer src="avatar.js"></script>
+</head>
+<body data-page="avatar">
+<header><div class="wrap bar"><a href="./" class="logo"><svg width="33" height="29" viewBox="0 0 34 28" aria-hidden="true"><path fill="currentColor" d="M1 3l9 5v12l-9 5zM12 3l9 5v12l-9 5z"/><path fill="#99c900" d="M23 3v22l11-11Z"/></svg>Контент-цех</a><nav aria-label="Инструменты"><a href="avatar.html" aria-current="page">Аватар</a><a href="calculator.html" >Калькулятор</a><a href="reels.html" >Reels</a></nav><a class="out" href="https://content-ceh.ru/kontent-zavod-dlya-rieltorov?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=tools_avatar" target="_blank" rel="noopener">Контент-завод для риелторов ↗</a></div></header>
+<main class="wrap">
+<noscript>Для работы инструментов включите JavaScript в браузере.</noscript>
+<div class="hero"><a class="tag" href="./">← Все инструменты</a><h1>Примерка ИИ-аватара</h1><p>Посмотрите, как вы выглядите в коротком ролике о недвижимости. Портрет остаётся в браузере. Можно начать с виртуального ведущего.</p></div>
+<div class="studio">
+<section class="paper pad setup"><h2>Соберите своё демо</h2>
+<p class="hint">Используйте свой портрет анфас при ровном свете. В кадре один взрослый человек, лицо крупно, рот закрыт.</p>
+<label class="upload" id="drop"><input type="file" id="portrait" accept="image/jpeg,image/png,image/webp">
+<svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6"/></svg><strong id="filename">Выбрать портрет</strong><small>JPG, PNG или WebP до 12 МБ</small></label>
+<label>Сюжет<select id="track"></select></label>
+<blockquote id="script"></blockquote>
+<label class="check"><input id="rights" type="checkbox"><span>Мне есть 18 лет. На фото я, и я хочу создать демо с моим изображением.</span></label>
+<button class="primary full" id="render">Создать видео</button>
+<p class="hint" role="status" id="state">При первом запуске браузер загрузит модель, около 14 МБ.</p>
+</section><section class="preview"><div class="phone"><div id="empty"><img src="presenter.png" alt="Демонстрационный виртуальный ведущий"><span>Виртуальный ведущий</span></div><img id="still" alt="Выбранный портрет" hidden><canvas id="scene" width="540" height="960" hidden></canvas><video id="movie" controls playsinline hidden></video></div>
+<div class="row" id="saveRow" hidden><a id="save" class="secondary">Скачать видео</a><button class="secondary" id="share" hidden>Поделиться</button></div>
+<button class="under" id="forget" hidden>Убрать фото и видео</button></section>
+</div>
+<section class="paper offer spread"><div><h2>Хотите аватара с вашим голосом?</h2><p>В демо используется упрощённая 3D-анимация и готовая озвучка. Для серии роликов можно заказать индивидуальную работу.</p></div><button data-brief class="primary">Обсудить аватара</button></section>
+</main>
+<footer class="wrap"><a href="https://content-ceh.ru/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=tools_avatar" target="_blank" rel="noopener">Контент-цех ↗</a><a href="https://content-ceh-ru.github.io/realtor-video-planner/">План на 30 видео ↗</a><button id="privacy" class="under">О данных</button></footer>
+<dialog id="popup"><button class="close" id="close" aria-label="Закрыть">×</button><div id="inside"></div></dialog>
+</body></html>

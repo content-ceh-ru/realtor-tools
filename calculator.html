@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор заявок и показов для риелтора — Контент-цех</title><meta name="description" content="Сколько обращений и показов нужно для плана продаж недвижимости. Рассчитайте по своим конверсиям и комиссии за сделку.">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#f4f5f0">
+<link rel="canonical" href="https://content-ceh-ru.github.io/realtor-tools/calculator.html"><meta property="og:title" content="Калькулятор заявок и показов для риелтора — Контент-цех"><meta property="og:description" content="Сколько обращений и показов нужно для плана продаж недвижимости. Рассчитайте по своим конверсиям и комиссии за сделку."><meta property="og:url" content="https://content-ceh-ru.github.io/realtor-tools/calculator.html">
+<link rel="icon" href="mark.svg"><link href="fonts.css" rel="stylesheet"><link href="style.css" rel="stylesheet"><script defer src="common.js"></script><script defer src="calculator.js"></script>
+</head>
+<body data-page="calculator">
+<header><div class="wrap bar"><a href="./" class="logo"><svg width="33" height="29" viewBox="0 0 34 28" aria-hidden="true"><path fill="currentColor" d="M1 3l9 5v12l-9 5zM12 3l9 5v12l-9 5z"/><path fill="#99c900" d="M23 3v22l11-11Z"/></svg>Контент-цех</a><nav aria-label="Инструменты"><a href="avatar.html" >Аватар</a><a href="calculator.html" aria-current="page">Калькулятор</a><a href="reels.html" >Reels</a></nav><a class="out" href="https://content-ceh.ru/kontent-zavod-dlya-rieltorov?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=tools_calculator" target="_blank" rel="noopener">Контент-завод для риелторов ↗</a></div></header>
+<main class="wrap">
+<noscript>Для работы инструментов включите JavaScript в браузере.</noscript>
+<div class="hero"><a class="tag" href="./">← Все инструменты</a><h1>Калькулятор заявок</h1><p>Рассчитайте, сколько обращений и показов нужно, чтобы выйти на желаемое число сделок в месяц.</p></div>
+<div class="split"><form id="calc" class="paper pad"><div class="spread"><h2>Ваши показатели</h2><button type="button" class="under" id="example">Пример</button></div>
+<p class="hint">По умолчанию введены условные числа. Возьмите показатели за один и тот же период.</p>
+<div class="pair">
+<label>Заявок в месяц<input required type="number" min="1" max="1000000" value="60" id="leads"></label>
+<label>Из них с показом<input required type="number" min="0" max="1000000" value="15" id="shows"></label>
+<label>Сделок сейчас<input required type="number" min="0" max="1000000" value="3" id="deals"></label>
+<label>Цель по сделкам<input required type="number" min="1" max="1000000" value="5" id="target"></label>
+<label class="wide">Средняя комиссия за сделку, ₽<input type="number" min="0" max="1000000000" value="300000" id="fee"></label>
+</div><div id="hypo" hidden><p class="hint">Сделок пока нет. Задайте ожидаемую конверсию из заявки в сделку для пробного расчёта.</p><label>Заявка → сделка, %<input id="rate" type="number" min="0.01" step="0.01" max="100" placeholder="Например, 3"></label></div>
+<p id="error" role="alert"></p><button class="primary full">Рассчитать</button></form>
+<section class="paper pad result" id="result" aria-live="polite" tabindex="-1"></section></div>
+
+</main>
+<footer class="wrap"><a href="https://content-ceh.ru/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=tools_calculator" target="_blank" rel="noopener">Контент-цех ↗</a><a href="https://content-ceh-ru.github.io/realtor-video-planner/">План на 30 видео ↗</a><button id="privacy" class="under">О данных</button></footer>
+<dialog id="popup"><button class="close" id="close" aria-label="Закрыть">×</button><div id="inside"></div></dialog>
+</body></html>

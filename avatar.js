@@ -1,0 +1,173 @@
+'use strict'
+const feed=id('scene'), player=id('movie'), photo=id('portrait'), track=id('track'), rights=id('rights')
+const state=id('state'), renderButton=id('render')
+let stillURL='', videoURL='', fileOut, working=false
+const show=key=>{ for (const k of ['empty','scene','movie','still'])id(k).hidden=k!==key }
+const choose=()=>window.CEH_VOICES[track.selectedIndex]
+for (const clip of window.CEH_VOICES) track.add(new Option(clip.title+' · '+clip.voice,clip.id))
+function invalidate(){
+  player.pause();player.removeAttribute('src');player.load()
+  if(videoURL)URL.revokeObjectURL(videoURL)
+  videoURL=''; fileOut=null; id('saveRow').hidden=true;id('save').removeAttribute('href')
+  show(stillURL?'still':'empty')
+  id('script').textContent=choose().lines.map(line=>line[2]).join(' ')
+  state.textContent='При первом запуске браузер загрузит модель, около 14 МБ.'
+  renderButton.textContent=stillURL?'Создать видео':'Посмотреть на виртуальном ведущем'
+  rights.closest('label').hidden=!stillURL
+  id('filename').textContent=stillURL?'Выбрать другое фото':'Выбрать свой портрет'
+  id('forget').hidden=!stillURL
+}
+track.onchange=invalidate
+function clearPhoto(){
+  if(stillURL) URL.revokeObjectURL(stillURL)
+  stillURL='';id('still').removeAttribute('src');photo.value='';rights.checked=false
+  invalidate()
+}
+id('forget').onclick=clearPhoto
+photo.onchange=()=>{
+  const f=photo.files[0]
+  if(!f)return
+  clearPhoto()
+  if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>12*1024*1024){
+    state.textContent='Выберите JPG, PNG или WebP размером до 12 МБ.';return
+  }
+  stillURL=URL.createObjectURL(f)
+  id('still').src=stillURL
+  invalidate()
+}
+invalidate()
+function captions(ctx,clip,t){
+  const words=(clip.lines.find(l=>t>=l[0]&&t<l[1])||clip.lines.at(-1))[2].split(' ')
+  const rows=['']
+  ctx.font='800 35px Manrope, Arial, sans-serif'
+  for(const w of words){
+    const row=rows.at(-1)
+    if(ctx.measureText(row+' '+w).width>440)rows.push(w)
+    else rows[rows.length-1]=row?row+' '+w:w
+  }
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  function rect(x,y,w,h,color){
+    ctx.fillStyle=color;ctx.beginPath()
+    if(ctx.roundRect)ctx.roundRect(x,y,w,h,10)
+    else ctx.rect(x,y,w,h)
+    ctx.fill()
+  }
+  const y=750-rows.length*24
+  rect(22,y-29,496,rows.length*45+13,'rgba(20,22,22,.92)')
+  rows.forEach((s,i)=>{ctx.fillStyle=i===0?'#c1f42b':'#ffffff';ctx.fillText(s,270,y+45*i,452)})
+  ctx.font='700 18px Manrope, Arial, sans-serif'
+  rect(22,38,302,40,'rgba(20,22,22,.83)')
+  ctx.fillStyle='#fff';ctx.fillText('КОНТЕНТ-ЦЕХ  /  ДЕМО ИИ',173,58,280)
+  rect(22,907,496,5,'#ffffff99');rect(22,907,496*Math.min(1,t/clip.duration),5,'#b8f000')
+}
+function levels(buffer){
+  const pcm=buffer.getChannelData(0),freq=buffer.sampleRate
+  return sec=>{
+    const pos=Math.floor((sec+.035)*freq);let amp=0,edges=0,n=0
+    for(let i=Math.max(1,pos-800);i<pos+800&&i<pcm.length;i++){
+      amp+=pcm[i]*pcm[i];edges+=+(pcm[i]*pcm[i-1]<0);n++
+    }
+    if(!n)return [0,0]
+    const v=Math.min(1,Math.sqrt(amp/n)*6.2)
+    return [v*Math.max(.25,1-2.5*edges/n),v*(.5+.5*Math.cos(sec*14))]
+  }
+}
+async function animate(rig,ac,buffer,clip){
+  const ctx=feed.getContext('2d',{alpha:false})
+  const dest=ac.createMediaStreamDestination(), source=ac.createBufferSource()
+  source.buffer=buffer;source.connect(dest)
+  const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp8,opus','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
+  if(!type)throw Error('В этом браузере нет записи видео. Попробуйте свежую версию Chrome или Safari.')
+  const stream=feed.captureStream(25)
+  stream.addTrack(dest.stream.getAudioTracks()[0])
+  const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:2100000,audioBitsPerSecond:96000})
+  const chunks=[], meter=levels(buffer)
+  let jaw=0,frameID,timer
+  const finish=new Promise((resolve,reject)=>{
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+    rec.onstop=()=>resolve(new Blob(chunks,{type:type.split(';')[0]}))
+    rec.onerror=()=>reject(Error('Ошибка записи. Повторите в другой вкладке.'))
+    timer=setTimeout(()=>reject(Error('Запись прервана. Оставьте вкладку открытой до конца ролика.')),35000)
+  })
+  const start=ac.currentTime+.12
+  function frame(){
+    const t=Math.max(0,ac.currentTime-start)
+    const [level,round]=meter(t)
+    jaw=.39*jaw+.61*level
+    rig.frame(ctx,t,jaw,round)
+    captions(ctx,clip,t)
+    state.textContent='Собираем ролик · '+Math.min(100,Math.round(t/clip.duration*100))+'%. Оставьте страницу открытой.'
+    if(t<clip.duration+.05)frameID=requestAnimationFrame(frame)
+  }
+  try{
+    show('scene')
+    if(matchMedia('(max-width:790px)').matches)feed.scrollIntoView({block:'center'})
+    frame();rec.start();source.start(start)
+    source.onended=()=>{if(rec.state==='recording')rec.stop()}
+    const file=await finish
+    if(file.size<8000)throw Error('Запись не завершена. Попробуйте ещё раз.')
+    return file
+  }finally{
+    clearTimeout(timer);cancelAnimationFrame(frameID)
+    if(rec.state==='recording')rec.stop()
+    stream.getTracks().forEach(t=>t.stop());source.disconnect()
+  }
+}
+async function render(){
+  if(working)return
+  if(stillURL&&!rights.checked){state.textContent='Подтвердите, что это ваш портрет и вы хотите создать демо.';rights.focus();return}
+  if(!window.MediaRecorder||!window.AudioContext||!feed.captureStream){
+    state.textContent='Встроенный браузер не поддерживает запись. Откройте страницу в Chrome, Edge или Safari.';return
+  }
+  invalidate()
+  const sample=!stillURL
+  const controls=[track,renderButton,photo,rights,id('forget')]
+  working=true;controls.forEach(c=>c.disabled=true)
+  let ac, puppet
+  try{
+    const clip=choose()
+    ac=new AudioContext()
+    await ac.resume()
+    const image=new Image()
+    image.src=stillURL||'presenter.png'
+    state.textContent='Загружаем модель лица и демонстрационный голос…'
+    const [engine,buf]=await Promise.all([import('./face.mjs'),fetch(clip.id+'.wav').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)),image.decode(),document.fonts.ready])
+    const ratio=Math.min(1,1350/Math.max(image.width,image.height))
+    const src=document.createElement('canvas')
+    src.width=Math.round(image.width*ratio);src.height=Math.round(image.height*ratio)
+    src.getContext('2d').drawImage(image,0,0,src.width,src.height)
+    const points=await engine.locate(src)
+    puppet=engine.rig(src,points)
+    await ac.resume()
+    const blob=await animate(puppet,ac,buf,clip)
+    const filename='ceh-'+clip.id+(blob.type.includes('mp4')?'.mp4':'.webm')
+    fileOut=new File([blob],filename,{type:blob.type})
+    videoURL=URL.createObjectURL(blob)
+    player.src=videoURL
+    player.load()
+    id('save').href=videoURL;id('save').download=filename
+    id('saveRow').hidden=false
+    id('share').hidden=!(navigator.canShare&&navigator.canShare({files:[fileOut]}))
+    show('movie')
+    if(!sample)countAction('ready')
+    else countAction('open')
+    state.textContent='Видео готово. Включите звук в плеере и посмотрите результат. В демо движение губ приблизительное.'
+    renderButton.textContent='Собрать ещё раз'
+    player.muted=false
+    player.play().catch(()=>{})
+  }catch(err){
+    countAction('fail')
+    state.textContent=/[а-яё]/i.test(err.message)?err.message:'Не получилось собрать видео. Проверьте сеть, разрешение фото и поддержку WebGL в браузере.'
+    show(stillURL?'still':'empty')
+  }finally{
+    puppet?.dispose()
+    ac?.close().catch(()=>{})
+    working=false;controls.forEach(c=>c.disabled=false)
+  }
+}
+renderButton.onclick=render
+id('save').onclick=()=>countAction('save')
+id('share').onclick=async()=>{
+  try{await navigator.share({files:[fileOut]});countAction('share')}
+  catch(err){if(err.name!=='AbortError')state.textContent='Скачайте файл, чтобы отправить его вручную.'}
+}
